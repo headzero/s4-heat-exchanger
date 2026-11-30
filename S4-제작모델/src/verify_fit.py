@@ -2,6 +2,7 @@
 # dependencies = ["trimesh", "numpy", "lxml", "networkx", "manifold3d"]
 # ///
 """Check rigid interference in the delivered assembly including screw envelopes."""
+import argparse
 from itertools import combinations
 from pathlib import Path
 
@@ -13,7 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    assembly = trimesh.load_scene(ROOT / "S4-전체조립.3mf")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pla", action="store_true", help="Check the integrated PLA assembly")
+    name = "PLA-일체형/S4-PLA-전체조립.3mf" if parser.parse_args().pla else "S4-전체조립.3mf"
+    assembly = trimesh.load_scene(ROOT / name)
     solids = {}
     bounds = {}
     for name, mesh in assembly.geometry.items():

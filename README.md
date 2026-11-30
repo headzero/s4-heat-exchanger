@@ -1,6 +1,16 @@
 # S4 판형 열교환기
 
-Bambu Lab A1으로 출력하는 4회 반전 대향류 열교환기 시제품입니다. 홀수 급기층 20개와 짝수 배기층 20개 사이에 알루미늄 박판을 끼우고, 실내측 분배실에 120 mm 팬 두 개를 장착합니다.
+Bambu Lab A1으로 출력하는 4회 반전 대향류 열교환기 시제품입니다. 홀수 급기층 20개와 짝수 배기층 20개를 교대로 쌓고, 실내측 분배실에 120 mm 팬 두 개를 장착합니다.
+
+## v0.3 PLA 바닥막 일체형
+
+**[PLA 일체형 출력 ZIP](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.3.0/S4-PLA-print-pack.zip)** · [박판 없는 실척 조립 3MF](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.3.0/S4-PLA-assembly.3mf) · [출력 조건과 조립 순서](S4-제작모델/PLA-일체형/제작안내.md)
+
+0.60 mm PLA 막과 3.60 mm 높이의 보강 리브를 프레임과 함께 출력합니다. 4.20 mm 층간 피치를 유지해 v0.2 바닥판, 덮개, 커버, 빗살 분배실을 재사용할 수 있습니다. 기존 장비에는 새 홀수층·짝수층만 각각 20개 필요합니다.
+
+![PLA 막과 유로 단면](S4-제작모델/PLA-일체형/PLA-단면과-조립.png)
+
+## 알루미늄 박판형 다운로드
 
 **[v0.2.0 출력 패키지 ZIP 다운로드](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.2.0/S4-print-pack.zip)** · [조립 3MF 다운로드](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.2.0/S4-assembly.3mf) · [출력 수량과 조립 안내](S4-제작모델/출력과-조립.md)
 
