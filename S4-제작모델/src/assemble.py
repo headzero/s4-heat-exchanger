@@ -1,0 +1,86 @@
+# /// script
+# dependencies = ["trimesh", "numpy", "lxml", "networkx"]
+# ///
+"""Build the millimetre-scale reference assembly from each part family's placements."""
+import json
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZIP_DEFLATED, ZipFile
+
+import numpy as np
+import trimesh
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FILE = ROOT / "S4-전체조립.3mf"
+MESH_NS = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+
+
+def add_mesh(resources, mesh, name, identifier, color_index):
+    assert mesh.is_watertight and mesh.is_winding_consistent and mesh.volume > 0, name
+    obj = ET.SubElement(resources, "object", id=str(identifier), type="model", name=name,
+                        pid="1", pindex=str(color_index))
+    data = ET.SubElement(obj, "mesh")
+    vertices = ET.SubElement(data, "vertices")
+    for x, y, z in mesh.vertices:
+        ET.SubElement(vertices, "vertex", x=f"{x:.6f}", y=f"{y:.6f}", z=f"{z:.6f}")
+    triangles = ET.SubElement(data, "triangles")
+    for a, b, c in mesh.faces:
+        ET.SubElement(triangles, "triangle", v1=str(a), v2=str(b), v3=str(c))
+
+
+def main():
+    sources = [ROOT / "frames_assembly.json", *sorted(ROOT.rglob("assembly.json"))]
+    if len(sources) != 2:
+        raise ValueError(f"Expected frame and manifold placement tables, got {sources}")
+    model = ET.Element("model", xmlns=MESH_NS, unit="millimeter")
+    ET.SubElement(model, "metadata", name="Title").text = "S4 counterflow exchanger assembly"
+    resources = ET.SubElement(model, "resources")
+    materials = ET.SubElement(resources, "basematerials", id="1")
+    for label, color in [("Aluminium", "#BCC9D4FF"), ("Spacer", "#648584FF"),
+                         ("Manifold", "#A78565FF"), ("Cap", "#405966FF")]:
+        ET.SubElement(materials, "base", name=label, displaycolor=color)
+    foil = trimesh.creation.box(extents=(228, 228, 0.2))
+    foil.apply_translation((110, 110, 0.1))
+    add_mesh(resources, foil, "Al sheet 228 x 228 x 0.20 mm", 2, 0)
+    placements = []
+    for i in range(41):
+        pose = np.eye(4)
+        pose[2, 3] = i * 4.2 - 0.2
+        placements.append((2, pose))
+    parts = {}
+    for source in sources:
+        table = json.loads(source.read_text())
+        for item in table if isinstance(table, list) else table["instances"]:
+            path = (source.parent / item["file"]).resolve()
+            pose = np.array(item["transform"], dtype=float)
+            assert pose.shape == (4,4) and np.allclose(pose[3], [0,0,0,1])
+            assert np.isclose(np.linalg.det(pose[:3,:3]), 1), (path, pose)
+            assert np.allclose(pose[:3,:3].T @ pose[:3,:3], np.eye(3))
+            if path not in parts:
+                identifier = len(parts) + 3
+                mesh = trimesh.load_mesh(path)
+                palette = 2 if "분배실" in str(path) else 1
+                if any(word in path.stem.lower() for word in ("base","cap","retainer")):
+                    palette = 3
+                add_mesh(resources, mesh, path.stem, identifier, palette)
+                parts[path] = identifier
+            placements.append((parts[path], pose))
+    assembly_id = str(len(parts) + 3)
+    assembly = ET.SubElement(resources, "object", id=assembly_id, type="model", name="S4 reference")
+    components = ET.SubElement(assembly, "components")
+    for identifier, pose in placements:
+        transform = " ".join(f"{x:.8g}" for x in pose[:3,:].T.ravel())
+        ET.SubElement(components, "component", objectid=str(identifier), transform=transform)
+    ET.SubElement(ET.SubElement(model, "build"), "item", objectid=assembly_id)
+    with ZipFile(FILE, "w", ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
+        archive.writestr("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="r1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+        archive.writestr("3D/3dmodel.model", ET.tostring(model, encoding="utf-8", xml_declaration=True))
+    checked = trimesh.load_scene(FILE)
+    assert len(checked.graph.nodes_geometry) == len(placements)
+    print(f"{FILE.name}: {len(placements)} instances; dimensions {checked.extents.round(2)} mm")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>220 mm 판형 열교환기 · 내부 구조</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#1d3233;font:15px/1.56 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}main{max-width:1120px;margin:auto;padding:32px 22px}header{display:flex;justify-content:space-between;align-items:end;gap:22px;margin-bottom:20px}h1{font-size:clamp(25px,3.4vw,40px);margin:0;letter-spacing:-.06em;font-weight:800}header p{margin:0;color:#536768;font-size:14px}.view{background:#fff;border:1px solid #cbd6d0;border-radius:16px;overflow:hidden}.bar,.foot{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;gap:8px;flex-wrap:wrap}.bar{border-bottom:1px solid #e3e9e3}.group{display:flex;gap:5px;flex-wrap:wrap}button{font:inherit;font-size:14px;font-weight:650;color:inherit;background:#f4f6f2;border:1px solid #d1d8d3;border-radius:7px;padding:6px 12px;cursor:pointer}button[aria-pressed=true]{background:#254746;color:white;border-color:#254746}button:focus-visible,canvas:focus-visible{outline:3px solid #2b9aaf;outline-offset:-3px}canvas{display:block;width:100%;height:clamp(400px,60vh,680px);touch-action:none;cursor:grab;background:radial-gradient(ellipse at 45% 49%,#fff 25%,#f3f5f0 100%)}canvas:active{cursor:grabbing}.foot{border-top:1px solid #e3e9e3;font-size:13px;color:#516263}.legend{display:flex;gap:15px;flex-wrap:wrap}.blue,.red{font-weight:750}.blue{color:#087b94}.red{color:#ad4b27}.specs{display:flex;flex-wrap:wrap;gap:7px 22px;margin:16px 0 8px;font-size:14px}.specs b{color:#254746}.note{margin:4px 0;color:#526363;font-size:13px}@media(max-width:620px){main{padding:18px 10px}header{display:block}header p{margin-top:4px}.bar{padding:9px}.foot{padding:10px}.specs{gap:3px 15px}button{padding:5px 8px;font-size:13px}}
+</style>
+<main>
+<header><h1>220 mm 판형 열교환기</h1><p>급·배기 교대 적층 구조</p></header>
+<section class="view" aria-label="회전 가능한 내부 구조 모형">
+<div class="bar"><div class="group" id="modes"><button data-mode="pair" aria-pressed="true">두 층 분해</button><button data-mode="plan" aria-pressed="false">급기층 평면</button><button data-mode="stack" aria-pressed="false">40층 조립</button></div><button id="reset">시점 초기화</button></div>
+<canvas tabindex="0" aria-label="입체 모형. 드래그하거나 방향키로 회전할 수 있습니다."></canvas>
+<div class="foot"><div class="legend"><span class="blue">● 급기 · 외기 → 실내</span><span class="red">● 배기 · 실내 → 실외</span></div><span>드래그·방향키로 회전</span></div>
+</section>
+<div class="specs"><span>코어 외곽 <b>220 × 220 mm</b></span><span>중앙 대향류 <b>144 mm</b></span><span>공기층 <b>3.0 mm</b></span><span>알루미늄판 <b>0.2 mm</b></span></div>
+<p class="note" id="caption" aria-live="polite"></p>
+</main>
+<script>
+'use strict';
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const colors={a:'#077e96',b:'#b64f28',railA:'#507581',railB:'#8e7061',al:'#dfe5e5',edge:'#839797'};
+const captions={
+ pair:'위쪽의 급기층과 아래쪽의 배기층을 벌리고 윗덮개를 걷어낸 모습입니다. 화살표는 공기의 진행 방향을 나타냅니다.',
+ plan:'급기는 왼쪽 절반 폭 입구로 들어가 34 mm 분배 구간에서 퍼집니다. 중앙 평행 유로를 거쳐 오른쪽 반대편 출구로 모입니다.',
+ stack:'급기 20층과 배기 20층을 판 41장으로 분리합니다. 투명 상자는 각 끝에 나뉜 독립 분배실의 연결 위치입니다. 분배실 형상은 개념도입니다.'
+};
+let mode='pair',angle=.48,elevation=.46,zoom=1,drag=null,width,height,scale,centerY,centerZ;
+const buttons=Array.from(document.querySelectorAll('[data-mode]'));
+function reset(){
+ angle=mode==='plan'?0:.47;elevation=mode==='plan'?Math.PI/2:.48;zoom=1;
+ draw();
+}
+function project(x,y,z){
+ const dx=x-110,dy=y-110,dz=z-centerZ;
+ return [width/2+scale*(Math.cos(angle)*dx+Math.sin(angle)*dy),
+ centerY+scale*(Math.sin(elevation)*(Math.sin(angle)*dx-Math.cos(angle)*dy)-Math.cos(elevation)*dz)];
+}
+function polygon(vertices,fill,stroke){
+ ctx.beginPath();vertices.forEach((p,i)=>{const [x,y]=project(...p);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.8;ctx.stroke()}
+}
+function quad(x,y,z,w,d,fill,edge){polygon([[x,y,z],[x+w,y,z],[x+w,y+d,z],[x,y+d,z]],fill,edge)}
+function box(x,y,z,w,d,h,fill,edge='#647b7c'){
+ const X=x+w,Y=y+d,Z=z+h,faceY=Math.cos(angle)>0?y:Y,faceX=Math.sin(angle)>0?X:x;
+ polygon([[x,faceY,z],[X,faceY,z],[X,faceY,Z],[x,faceY,Z]],fill,edge);
+ polygon([[faceX,y,z],[faceX,Y,z],[faceX,Y,Z],[faceX,y,Z]],fill,edge);
+ quad(x,y,Z,w,d,fill,edge);
+}
+function path(points,z,color,lineWidth=1.8){
+ ctx.beginPath();points.forEach(([x,y],i)=>{const p=project(x,y,z);if(i)ctx.lineTo(...p);else ctx.moveTo(...p)});ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+}
+function arrow(x,y,z,sign,color){
+ polygon([[x+6*sign,y,z],[x-5*sign,y-3,z],[x-5*sign,y+3,z]],color);
+}
+function stream(isA,z){
+ const color=isA?colors.a:colors.b;
+ const lanes=[28,81,138,190];
+ lanes.forEach((y,i)=>{
+  const y0=12+i*28,y1=122+i*27;
+  const line=[[-8,y0],[4,y0],[16,y0*.7+y*.3],[29,y*.7+y0*.3],[38,y],[182,y],[191,y*.7+y1*.3],[204,y1*.7+y*.3],[216,y1],[228,y1]];
+  path(isA?line:line.map(([x,yy])=>[220-x,yy]),z,color,1.55);
+  arrow(112,y,z,isA?1:-1,color);
+ });
+}
+function layer(isA,z,shown){
+ box(0,0,z,220,220,.2,colors.al,colors.edge);
+ const h=z+.2,r=isA?colors.railA:colors.railB;
+ if(shown){
+  for(const x of [4,182])quad(x,4,h,34,212,'rgba(146,162,156,.13)');
+  stream(isA,h+.1);
+ }
+ box(0,0,h,220,4,3,r);box(0,216,h,220,4,3,r);
+ // Openings occupy opposite halves at the two ends; the central 4 mm land seals to the plenum divider.
+ box(0,isA?108:4,h,4,108,3,r);
+ box(216,isA?4:108,h,4,108,3,r);
+ for(const y of [57,110,163])box(38,y-.6,h,144,1.2,3,r);
+}
+function tag(x,y,z,label,color){
+ const [a,b]=project(x,y,z),fs=width<500?11:13;
+ ctx.font='bold '+fs+'px sans-serif';const w=ctx.measureText(label).width+16;
+ const px=Math.max(3,Math.min(width-w-3,a-w/2)),py=Math.max(3,Math.min(height-25,b-10));
+ ctx.fillStyle='#ffffffed';ctx.strokeStyle=color;ctx.lineWidth=1;
+ ctx.beginPath();ctx.roundRect(px,py,w,22,6);ctx.fill();ctx.stroke();
+ ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,px+w/2,py+11);
+}
+function plenum(x,y,isA){
+ const fill=isA?'rgba(34,159,184,.22)':'rgba(209,102,57,.24)';
+ box(x,y,0,32,104,128.2,fill,isA?'#4597a7':'#b4846a');
+}
+function draw(){
+ const rect=canvas.getBoundingClientRect();width=rect.width;height=rect.height;if(!width||!height)return;
+ const dpr=window.devicePixelRatio||1;
+ if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
+  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+ }
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+ const spread=mode==='pair'?155:0;centerZ=mode==='stack'?64:spread/2;
+ centerY=height/2;const pad=width<500?15:40;
+ const extentX=mode==='stack'?310:250;
+ const extentZ=(mode==='pair'?168:mode==='stack'?140:14);
+ const wide=Math.abs(Math.cos(angle))*extentX+Math.abs(Math.sin(angle))*232;
+ const tall=Math.sin(elevation)*(Math.abs(Math.sin(angle))*extentX+Math.abs(Math.cos(angle))*232)+Math.cos(elevation)*extentZ;
+ scale=zoom*Math.min((width-2*pad)/wide,(height-64)/tall,mode==='plan'?2.55:2.6);
+ if(mode==='stack'){
+  // Draw the farther pair of boxes before the solid stack. The other pair remains visible in front.
+  const frontX=Math.sin(angle)>0?220:-32,backX=frontX===220?-32:220;
+  function end(x){plenum(x,112,x===220);plenum(x,4,x<0)}
+  end(backX);for(let i=0;i<40;i++)layer(i%2===0,3.2*i,false);
+  box(0,0,128,220,220,.2,colors.al,colors.edge);end(frontX);
+ }else if(mode==='pair'){
+  layer(false,0,true);layer(true,spread,true);
+  tag(110,0,spread+2,'급기층',colors.a);tag(110,0,2,'배기층',colors.b);
+ }else{
+  layer(true,0,true);
+  tag(12,57,4,'외기 입구',colors.a);tag(208,164,4,'실내 급기 출구',colors.a);
+ }
+}
+buttons.forEach(button=>button.addEventListener('click',()=>{
+ mode=button.dataset.mode;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+ document.querySelector('#caption').textContent=captions[mode];reset();
+}));
+document.querySelector('#reset').addEventListener('click',reset);
+canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});
+function turn(dx,dy){angle+=dx;elevation=Math.max(.10,Math.min(Math.PI/2,elevation+dy));draw()}
+canvas.addEventListener('pointermove',e=>{if(!drag)return;turn((e.clientX-drag[0])*.009,(e.clientY-drag[1])*.006);drag=[e.clientX,e.clientY]});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>drag=null);
+canvas.addEventListener('keydown',e=>{
+ const delta={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];
+ if(delta){e.preventDefault();turn(...delta)}
+});
+document.querySelector('#caption').textContent=captions.pair;
+new ResizeObserver(draw).observe(canvas);draw();
+</script>
+</html>

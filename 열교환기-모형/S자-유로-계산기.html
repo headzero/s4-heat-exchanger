@@ -1,0 +1,39 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>220 mm S자 유로 계산기</title>
+<style>*{box-sizing:border-box}body{margin:0;font:15px/1.55 var(--font-sans,system-ui),sans-serif;color:var(--foreground,#20363e);background:var(--background,#fafbf9)}main{max-width:840px;margin:auto;padding:16px}h2{margin:0 0 10px;font-size:20px}section{display:grid;grid-template-columns:minmax(150px,1fr) minmax(150px,1fr);gap:16px;align-items:center}svg{width:100%;max-height:300px;background:#edf1f1;border-radius:8px}label{display:inline-block;margin:3px 10px 5px 0}select{font:inherit;color:inherit;background:var(--card,#fff);border:1px solid var(--border,#abbcbf);border-radius:5px;padding:2px}dl{margin:0}dl div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border,#d7dddc);padding:4px 0}dd{margin:0;font-weight:650}p{margin:8px 0 2px;font-size:13px}@media(max-width:540px){section{grid-template-columns:1fr;gap:5px}svg{max-height:245px}}</style>
+<main><h2>220 × 220 mm S자 열교환 유로</h2>
+<label>반전 <select id="turns"><option>3</option><option selected>4</option><option>5</option><option>6</option></select> 회</label>
+<label>판 간격 <select id="gap"><option>3.0</option><option selected>3.5</option><option>4.0</option></select> mm</label>
+<label>방향당 풍량 <select id="flow"><option>6</option><option>8</option><option selected>10</option><option>12</option><option>15</option></select> m³/h</label>
+<label>공기층 <select id="stream"><option value="supply">급기</option><option value="exhaust">배기</option></select></label>
+<section><svg id="plan" viewBox="-8 -8 236 236" role="img" aria-label="선택한 층의 평면, 화살표는 공기 흐름, 반원의 가는 선은 가이드 베인"></svg>
+<dl aria-live="polite" id="stats"></dl></section><p id="route" aria-live="polite"></p><p>각 반원의 가는 선은 가이드 베인입니다. 급기와 배기는 각각 독립된 팬 한 대로 구동합니다.</p>
+<p>급·배기 각 20층, 밀봉 테두리와 외부 분배실은 도면 밖에 있습니다. 온도는 실내 20°C · 외기 0°C의 이상 건식값입니다. 마찰은 매끈한 직사각형 유로로 환산했으며 굴곡의 추가 손실, 베인, 필터, 분배실의 차압은 별도입니다.</p></main>
+<script>
+const get=id=>document.getElementById(id);
+function draw(){
+ const n=Number(get('turns').value), lanes=n+1, b=Number(get('gap').value)/1000, q=Number(get('flow').value)/3600;
+ const w=(220-1.2*n)/lanes, pitch=w+1.2, r=pitch/2, outer=r+w/2;
+ const supply=get('stream').value==='supply', opposite=n%2===0;
+ const tint=supply?'#d1efef':'#fae6d5', ink=supply?'#007a81':'#a24824';
+ const end=opposite?'오른쪽':'왼쪽';
+ get('route').textContent=supply?'급기층 · 실외 필터 → 왼쪽 첫째 줄 → '+end+' 마지막 줄 → 실내 급기':'배기층 · 실내에서 '+end+' 마지막 줄 → 왼쪽 첫째 줄 → 실외 배출';
+ let y=w/2, shape='M 0 '+y, vanes='', arrows='';
+ for(let i=0;i<lanes;i++){
+  const right=i%2===0, x=right?220-outer:outer, sign=(right?1:-1)*(supply?1:-1);
+  shape+=' H '+(i===n?(right?220:0):x);
+  arrows+='<path d="M '+(110-7*sign)+' '+(y-3.5)+' l '+(11*sign)+' 3.5 l '+(-11*sign)+' 3.5" fill="none" stroke="'+ink+'" stroke-width="1.8"/>';
+  if(i===n)break;
+  const arc=' a '+r+' '+r+' 0 0 '+(right?1:0)+' 0 '+pitch;
+  vanes+='<path d="M '+x+' '+y+arc+'" fill="none" stroke="#34535a" stroke-width="1" stroke-linecap="round"/>';
+  shape+=arc;y+=pitch;
+ }
+ get('plan').innerHTML='<rect width="220" height="220" fill="#839797"/><path d="'+shape+'" fill="none" stroke="'+tint+'" stroke-width="'+w+'"/>'+vanes+arrows;
+ const L=(lanes*(220-2*outer)+2*outer+n*Math.PI*r)/1000, W=w/1000;
+ const areaOne=L*W-n*Math.PI*r/1000*.001, vel=q/(20*W*b);
+ const dp=12*1.81e-5*L*vel/(b*b*(1-.63*b/W));
+ const UA=39*areaOne*7.54*.026/(4*b), C=1.2*1006*q, eff=UA/(UA+C);
+ const fields=[['직선 통로 폭',w.toFixed(1)+' mm'],['중심선 길이',L.toFixed(2)+' m'],['평균 체류시간',(areaOne*b*20/q).toFixed(2)+' 초'],['유로 마찰',dp.toFixed(1)+' Pa'],['이상 급기 온도',(20*eff).toFixed(1)+' °C'],['이상 현열회수율',(100*eff).toFixed(1)+' %']];
+ get('stats').innerHTML=fields.map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>').join('');
+}
+document.querySelectorAll('select').forEach(el=>el.addEventListener('change',draw));draw();
+</script></html>
