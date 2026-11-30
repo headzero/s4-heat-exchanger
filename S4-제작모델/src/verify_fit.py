@@ -1,0 +1,47 @@
+# /// script
+# dependencies = ["trimesh", "numpy", "lxml", "networkx", "manifold3d"]
+# ///
+"""Check rigid interference in the delivered assembly including screw envelopes."""
+from itertools import combinations
+from pathlib import Path
+
+import manifold3d as mf
+import numpy as np
+import trimesh
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    assembly = trimesh.load_scene(ROOT / "S4-전체조립.3mf")
+    solids = {}
+    bounds = {}
+    for name, mesh in assembly.geometry.items():
+        assert mesh.is_volume, name
+        data = mf.Mesh(mesh.vertices.astype(np.float32),mesh.faces.astype(np.uint32))
+        solids[name] = mf.Manifold(data)
+        assert solids[name].status() == mf.Error.NoError, name
+        bounds[name] = trimesh.bounds.corners(mesh.bounds)
+    instances = []
+    for node in assembly.graph.nodes_geometry:
+        transform, name = assembly.graph[node]
+        pts = trimesh.transform_points(bounds[name], transform)
+        instances.append((name, transform, pts.min(axis=0), pts.max(axis=0)))
+    checked = {}
+    for (a, a_pose, amin, amax), (b, b_pose, bmin, bmax) in combinations(instances, 2):
+        if np.any(np.minimum(amax,bmax)-np.maximum(amin,bmin) <= .00001):
+            continue
+        relative = np.round(np.linalg.inv(a_pose) @ b_pose, 7)
+        key = (a,b,tuple(relative.ravel()))
+        if key not in checked:
+            intersection = solids[a] ^ solids[b].transform(relative[:3])
+            checked[key] = intersection.volume()
+    bad = [(k[:2],round(v,4)) for k,v in checked.items() if v > .025]
+    if bad:
+        raise ValueError(f"Rigid interferences (mm3): {bad}")
+    print(f"{len(instances)} parts, {len(checked)} distinct candidate intersections, "
+          f"maximum {max(checked.values(), default=0):.6f} mm3")
+
+
+if __name__ == "__main__":
+    main()

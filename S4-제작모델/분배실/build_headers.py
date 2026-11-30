@@ -18,10 +18,10 @@ LAYERS = 40
 SIDE_WALL = 4.0
 PLENUM = 38.0
 Z_MIN, Z_MAX = -8.0, 176.0
-TIE_V = (8.0, WIDTH-8)
-TIE_W = (-14.0, 182.0)
-SCREW_U = (9.0, 111.0)
-SCREW_W = (-4.5, 172.5)
+CORE_V = (8.0, WIDTH-8)
+CORE_W = (-12.0, 180.0)
+SCREW_U = (22.0, 98.0)
+SCREW_W = (-17.0, 185.0)
 EPS = 0.02
 SCREW_R = 2.3
 I = np.eye(4)
@@ -43,13 +43,46 @@ def union(shapes):
 def without(solid, holes):
     return md.Manifold.batch_boolean([solid,*holes], md.OpType.Subtract)
 
-def tie_holes(u0, u1):
-    return [cylinder('u',(u0-EPS,v,w),u1-u0+2*EPS,SCREW_R)
-            for v in TIE_V for w in TIE_W]
+def flange_features():
+    """Four front screw ears with 45° printable roots and a full tool path."""
+    additions, cuts = [], []
+    for v in CORE_V:
+        for w in CORE_W:
+            low = w < 0
+            root = Z_MIN + .25 if low else Z_MAX - .25
+            tip = w - 6 if low else w + 6
+            points=[(u,dy,z) for dy in (v-6,v+6)
+                    for u,z in [(0,root),(0,tip),(4,tip),(4+abs(tip-root),root)]]
+            additions.append(md.Manifold.hull_points(points))
+            cuts.append(cylinder('u',(-EPS,v,w),4+2*EPS,SCREW_R))
+            cuts.append(cylinder('u',(4,v,w),DEPTH-4+EPS,5.15))
+    return additions,cuts
 
-def plenum_holes(v0, v1):
-    return [cylinder('v',(u,v0-EPS,w),v1-v0+2*EPS,SCREW_R)
-            for u in SCREW_U for w in SCREW_W]
+def side_features(on_comb):
+    """Comb nuts face inward; plenum screw heads are approached from outside.
+
+    Each half has a 4.5 mm ear at the dry perimeter. The comb prints along -U
+    and the plenum along -V, so the root slopes in different directions.
+    """
+    solids, cuts = [], []
+    for seam, s in ([(-SIDE_WALL,1),(WIDTH+SIDE_WALL,-1)] if on_comb else [(0,1)]):
+        for u in SCREW_U:
+            for w in SCREW_W:
+                low = w < 0
+                root = Z_MIN+.25 if low else Z_MAX-.25
+                tip = w-6 if low else w+6
+                reach = abs(tip-root)
+                if on_comb:
+                    points=[(x,y,z) for y in (seam,seam+s*4.5)
+                            for x,z in [(u-7,root),(u-7,tip),(u+7,tip),(u+7+reach,root)]]
+                else:
+                    points=[(x,y,z) for x in (u-7,u+7)
+                            for y,z in [(0,root),(0,tip),(4.5,tip),(4.5+reach,root)]]
+                    cuts.append(cylinder('v',(u,4.5,w),PLENUM-4.5+EPS,5.6))
+                solids.append(md.Manifold.hull_points(points))
+                cuts.append(cylinder('v',(u,min(seam,seam+s*4.5)-EPS,w),
+                                     4.5+2*EPS,SCREW_R))
+    return solids,cuts
 
 def fan_holes(v0, v1):
     return [cylinder('v',(60+du,v0-EPS,84+dz),v1-v0+2*EPS,2.25)
@@ -57,13 +90,9 @@ def fan_holes(v0, v1):
 
 def comb():
     main = box(0,DEPTH,-SIDE_WALL,WIDTH+SIDE_WALL,Z_MIN,Z_MAX)
-    # Continuous bolt channels also reinforce the edge while printed on its back.
-    beams = [box(0,DEPTH,v-6,v+6,a,b) for v in TIE_V
-             for a,b in [(-20,Z_MIN+.1),(Z_MAX-.1,188)]]
-    # Rest the closed core base (underside W=-3.2) on these two short lips.
-    # They lie outside all airflow and leave a 0.10 mm shim allowance.
-    lips = [box(-6,.1,v-4,v+4,-5.8,-3.30) for v in TIE_V]
-    bores = tie_holes(0,DEPTH)+plenum_holes(-SIDE_WALL,WIDTH+SIDE_WALL)
+    front_lugs, front_holes = flange_features()
+    side_lugs, side_holes = side_features(on_comb=True)
+    bores = front_holes+side_holes
     for i in range(LAYERS):
         bottom = i*PITCH+.5
         top = i*PITCH+3.5
@@ -72,20 +101,17 @@ def comb():
         bores.append(box(-EPS,DEPTH-3,0,WIDTH,bottom,top))
         a,b = (-SIDE_WALL-EPS,1) if i%2==0 else (WIDTH-1,WIDTH+SIDE_WALL+EPS)
         bores.append(box(4,DEPTH-3,a,b,bottom,top))
-    return without(union([main,*beams,*lips]),bores)
+    return without(union([main,*front_lugs,*side_lugs]),bores)
 
 def plenum():
     """Local V=0 is the comb connection and V=38 is the fan mounting face."""
     body = box(0,DEPTH,0,PLENUM,Z_MIN,Z_MAX)
-    # 45-degree outer-side stop: on the positive-V chamber it lies just
-    # outside the Y edge of the frame (V=51.04). On the opposite chamber the
-    # identical stop faces backwards, clear of both core and hardware.
-    stop = md.CrossSection([[(.2,4.15),(.2,11),(-6.5,4.15)]]).extrude(36).translate((0,0,66))
-    body = body + stop
+    side_lugs, side_holes = side_features(on_comb=False)
+    body = union([body,*side_lugs])
     hollow = box(2.8,DEPTH-2.8,-EPS,PLENUM-3.2,-1.0,169.0)
     throat = cylinder('v',(60,PLENUM-4,84),5,56,128)
     return without(body,[hollow,throat,*fan_holes(PLENUM-4,PLENUM),
-                          *plenum_holes(0,PLENUM)])
+                          *side_holes])
 
 def collar():
     """Outdoor OD 100 / ID 96 mm male hose spigot, adds 24 mm behind face."""
@@ -93,11 +119,6 @@ def collar():
     spigot = cylinder('v',(60,PLENUM+3,84),21,50,128)
     throat = cylinder('v',(60,PLENUM-EPS,84),24+2*EPS,48,128)
     return without(union([flange,spigot]),[throat,*fan_holes(PLENUM,PLENUM+4)])
-
-def backing():
-    # Local x=-236 is the opposite core face. The backing is outside its solid
-    # corner region and clears the port for the opposing manifold.
-    return without(box(-244,-236,0,WIDTH,-20,188),tie_holes(-244,-236))
 
 def trans(x=0,y=0,z=0):
     out=I.copy()
@@ -130,11 +151,9 @@ def main():
     reverse_u=matrix([[0,1,0],[0,0,-1],[-1,0,0]])
     reverse_v=matrix([[1,0,0],[0,0,1],[0,-1,0]])
     plus_v=matrix([[-1,0,0],[0,0,1],[0,1,0]])
-    # Backing prints flat on its broad face.
     meshes={'comb':export('comb',comb(),reverse_u),
             'side-plenum':export('side-plenum',plenum(),reverse_v),
-            'outdoor-100mm-collar':export('outdoor-100mm-collar',collar(),plus_v),
-            'reaction-bar':export('reaction-bar',backing(),reverse_u)}
+            'outdoor-100mm-collar':export('outdoor-100mm-collar',collar(),plus_v)}
     instances=[]
     for location,world in [('indoor',trans(228,176.96)),
                            ('outdoor',trans(-8,WIDTH)@rotate_z_180())]:
@@ -143,7 +162,6 @@ def main():
             instances.append(dict(file=key+'.stl',transform=assembled.tolist(),
                                   group=group))
         add('comb',I,location+' comb')
-        add('reaction-bar',I,location+' reaction bar')
         # Rotate about the center of the symmetrical side box so both air faces
         # can be produced from one STL (rotation, no mirrored mesh necessary).
         for stream,attach in [('supply',trans(120,-SIDE_WALL)@rotate_z_180()),

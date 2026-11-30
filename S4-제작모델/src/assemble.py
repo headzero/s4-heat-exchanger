@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["trimesh", "numpy", "lxml", "networkx"]
+# dependencies = ["trimesh", "numpy", "lxml", "networkx", "manifold3d"]
 # ///
 """Build the millimetre-scale reference assembly from each part family's placements."""
 import json
@@ -9,6 +9,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 import trimesh
+
+import fasteners
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +40,7 @@ def main():
     resources = ET.SubElement(model, "resources")
     materials = ET.SubElement(resources, "basematerials", id="1")
     for label, color in [("Aluminium", "#BCC9D4FF"), ("Spacer", "#648584FF"),
-                         ("Manifold", "#A78565FF"), ("Cap", "#405966FF")]:
+                         ("Manifold", "#A78565FF"), ("Cap", "#405966FF"), ("Hardware", "#CEAC63FF")]:
         ET.SubElement(materials, "base", name=label, displaycolor=color)
     foil = trimesh.creation.box(extents=(228, 228, 0.2))
     foil.apply_translation((110, 110, 0.1))
@@ -61,12 +63,20 @@ def main():
                 identifier = len(parts) + 3
                 mesh = trimesh.load_mesh(path)
                 palette = 2 if "분배실" in str(path) else 1
-                if any(word in path.stem.lower() for word in ("base","cap","retainer")):
+                if any(word in path.stem.lower() for word in ("base","cap","retainer","jacket","shoe")):
                     palette = 3
                 add_mesh(resources, mesh, path.stem, identifier, palette)
                 parts[path] = identifier
             placements.append((parts[path], pose))
-    assembly_id = str(len(parts) + 3)
+    next_id = len(parts) + 3
+    hardware_ids = {}
+    for kind, pose in fasteners.placements():
+        if kind not in hardware_ids:
+            hardware_ids[kind] = next_id
+            add_mesh(resources, fasteners.mesh(kind), kind, next_id, 4)
+            next_id += 1
+        placements.append((hardware_ids[kind], pose))
+    assembly_id = str(next_id)
     assembly = ET.SubElement(resources, "object", id=assembly_id, type="model", name="S4 reference")
     components = ET.SubElement(assembly, "components")
     for identifier, pose in placements:

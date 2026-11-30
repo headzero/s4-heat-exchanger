@@ -11,7 +11,7 @@ import json
 
 import manifold3d as mf
 import numpy as np
-from shapely.geometry import LineString, Point, box
+from shapely.geometry import LineString, Point, box, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 import trimesh
@@ -26,7 +26,7 @@ FOIL = 0.2
 PITCH = GAP + FOIL
 SHEET = 228.0
 PLAY = 0.3  # clearance per edge
-BASE_HEIGHT = 3.2
+BASE_HEIGHT = 19.2
 LID_HEIGHT = 3.2
 OUTLINE = box(-PAD, -PAD, CORE + PAD, CORE + PAD)
 s = (CORE - SHEET)/2 - PLAY
@@ -93,7 +93,7 @@ def stacked_keys(solid, incoming, outgoing, bottom, top):
     if incoming:
         solid = solid - slab(disks(KEYS[incoming],1.4),bottom-.1,bottom+1.05)
     if outgoing:
-        # Locating posts are clearance-fit, held by the axial tie rods.
+        # Locating posts are clearance-fit. The two side jackets clamp the stack.
         for x,y in KEYS[outgoing]:
             stem = mf.Manifold.cylinder(.55,1.0,1.0,circular_segments=36).translate((x,y,top))
             lead = mf.Manifold.cylinder(.25,1.0,.78,circular_segments=36).translate((x,y,top+.55))
@@ -123,10 +123,110 @@ def frame(parity):
     return stacked_keys(solid,NEXT[parity],parity,0,PITCH)
 
 
+# Global datums for the removable jackets. The opposite jacket is an exact
+# 180-degree rotation around the centre of the foil. Each is printed on its
+# exterior Y face; the long load-bearing uprights lie in the build plane.
+MIRROR_SIDE = np.array([[-1,0,0,220],[0,-1,0,220],[0,0,1,0]],dtype=float)
+JACKET_TO_BED = np.array([[1,0,0,8],[0,0,-1,186.5],[0,1,0,15]],dtype=float)
+JACK_X = (32.,188.)
+LOCK_X = (64.,156.)
+PORT_Y = (8.,35.04)
+TONGUE_X = [c+d for c in (28,110,192) for d in (-7.5,7.5)]
+
+
+def block(x1,y1,z1,x2,y2,z2):
+    return mf.Manifold.cube((x2-x1,y2-y1,z2-z1)).translate((x1,y1,z1))
+
+
+def axis_prism(axis,profile,a,b):
+    """Extrude a 2D profile in axis-normal coordinates: XY, XZ or YZ."""
+    piece=slab(profile,a,b)
+    if axis=="x":
+        return piece.transform([[0,0,1,0],[1,0,0,0],[0,1,0,0]])
+    if axis=="y":
+        # A Y-directed prism has planar X,Z coordinates. Manifold adjusts
+        # winding for this handedness-changing matrix.
+        return piece.transform([[1,0,0,0],[0,0,1,0],[0,1,0,0]])
+    return piece
+
+
+def bore(axis,a,b,p,q,r=2.3):
+    return axis_prism(axis,Point(p,q).buffer(r,quad_segs=16),a,b)
+
+
+def nut_slot(axis,a,b,p,q,entry):
+    """Side-insert 7 AF M4 nut; p is normal to a pair of flats.
+    The open feed track terminates at the hex pocket's far corner.
+    """
+    half=3.72
+    R=half*2/math.sqrt(3)
+    hexagon=Polygon([(p,q-R),(p+half,q-R/2),(p+half,q+R/2),
+                     (p,q+R),(p-half,q+R/2),(p-half,q-R/2)])
+    track=box(p-half,min(entry,q),p+half,max(entry,q))
+    return axis_prism(axis,hexagon.union(track),a,b)
+
+
+def mirrored(shape):
+    return shape + shape.transform(MIRROR_SIDE)
+
+
+def end_receivers(z,entry):
+    # Left end face at X=-8. Nut's loaded face X=-3.2 (4.8 mm setback);
+    # axial slot play toward the unloaded side. Shaft can protrude beyond nut.
+    bits=[]
+    for y in PORT_Y:
+        bits.append(bore("x",-8.2,5.0,y,z))
+        bits.append(nut_slot("x",-3.2,.35,y,z,entry))
+    return mf.Manifold.batch_boolean(bits,mf.OpType.Add)
+
+
+def shoe():
+    pad=mf.Manifold.cylinder(2.9,8,8,circular_segments=72)
+    return pad - bore("z",2.3,3.1,0,0,2.4)
+
+
 def covers():
-    base = slab(OUTLINE,0,BASE_HEIGHT-FOIL) + slab(OUTLINE.difference(POCKET),BASE_HEIGHT-FOIL,BASE_HEIGHT)
-    return (stacked_keys(base,None,'even',0,BASE_HEIGHT),
-            stacked_keys(slab(OUTLINE,0,LID_HEIGHT),'even',None,0,LID_HEIGHT))
+    # Print a single broad-footed base. Its skins/infill are supplied by the
+    # slicer. All bottom nut loading tracks open on the bed side deliberately.
+    base=slab(OUTLINE,-BASE_HEIGHT,-FOIL) + slab(OUTLINE.difference(POCKET),-FOIL,0)
+    base=stacked_keys(base,None,'even',-BASE_HEIGHT,0)
+    cuts=end_receivers(-12,-20)
+    for x in TONGUE_X:
+        # Upper bearing land at Z=-8, with insertion play below the tongue.
+        cuts=cuts+block(x-5.3,-8.2,-14.35,x+5.3,9.4,-8.)
+    for x in LOCK_X:
+        cuts=cuts+bore('y',-8.2,3.0,x,-10)
+        cuts=cuts+nut_slot('y',-4.5,-.95,x,-10,-20)
+    base=base-mirrored(cuts)
+
+    lid=stacked_keys(slab(OUTLINE,0,LID_HEIGHT),'even',None,0,LID_HEIGHT)
+    pad_seats=slab(disks([(x,5.) for x in JACK_X],8.3),LID_HEIGHT-.5,LID_HEIGHT+.1)
+    lid=lid-mirrored(pad_seats)
+    return base.translate((0,0,BASE_HEIGHT)),lid
+
+
+def jacket():
+    # Two side rails carry the lock screws and the keyed lower hooks.
+    pieces=[block(-8,-15,-16.5,228,-8.35,-3.8),
+            block(-8,-15,174.8,228,-8.35,186.5)]
+    for x in JACK_X:
+        pieces += [block(x-10,-15,-4.1,x+10,-8.35,175.1),
+                   block(x-10,-15,176,x+10,15,186.5)]
+    for x in LOCK_X:
+        pieces.append(block(x-7,-15,-16.5,x+7,-8.,-3.8))
+    for x in TONGUE_X:
+        pieces.append(block(x-5,-9,-14.,x+5,9.,-8.))
+    # The upper port connection pulls on this one-piece cantilever. Its face
+    # U=0 is flush with the base face, independent of jack adjustment.
+    pieces.append(block(-8,-15,173.5,8,42.5,186.5))
+    solid=mf.Manifold.batch_boolean(pieces,mf.OpType.Add)
+    cuts=end_receivers(180,187)
+    for x in LOCK_X:
+        cuts=cuts+bore('y',-15.2,-7.8,x,-10.)
+    for x in JACK_X:
+        cuts=cuts+bore('z',175.8,186.7,x,5.)
+        cuts=cuts+nut_slot('z',179.25,182.8,x,5.,-16)
+    return solid-cuts
 
 
 def export(name, solid):
@@ -147,12 +247,26 @@ if __name__ == '__main__':
     base,lid=covers()
     export('base',base)
     export('lid',lid)
+    export('side_jacket',jacket().transform(JACKET_TO_BED))
+    export('pressure_shoe',shoe())
     instances = []
-    parts = [('base',-BASE_HEIGHT)] + [
-        ('frame_'+('odd' if i%2==0 else 'even'),round(i*PITCH,2)) for i in range(40)
-    ] + [('lid',round(PITCH*40,2))]
-    for name,z in parts:
-        transform = np.eye(4)
-        transform[2,3] = z
+
+    def place(name,transform):
         instances.append(dict(file=f"stl/{name}.stl", transform=transform.tolist(), group=name))
+
+    def translation(dx=0,dy=0,dz=0):
+        T=np.eye(4)
+        T[:3,3]=dx,dy,dz
+        return T
+
+    place('base',translation(dz=-BASE_HEIGHT))
+    for i in range(40):
+        place('frame_'+('odd' if i%2==0 else 'even'),translation(dz=round(i*PITCH,2)))
+    place('lid',translation(dz=40*PITCH))
+    bed_to_assembly=np.linalg.inv(np.vstack([JACKET_TO_BED,[0,0,0,1]]))
+    other_side=np.vstack([MIRROR_SIDE,[0,0,0,1]])
+    for T in (np.eye(4),other_side):
+        place('side_jacket',T@bed_to_assembly)
+        for x in JACK_X:
+            place('pressure_shoe',T@translation(x,5.,170.7))
     (OUT.parent/'frames_assembly.json').write_text(json.dumps(instances,indent=2)+'\n')
