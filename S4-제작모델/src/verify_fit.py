@@ -15,8 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pla", action="store_true", help="Check the integrated PLA assembly")
-    name = "PLA-일체형/S4-PLA-전체조립.3mf" if parser.parse_args().pla else "S4-전체조립.3mf"
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--pla", action="store_true", help="Check the uniform 0.60 mm floor")
+    options.add_argument("--pla04", action="store_true", help="Check the reinforced 0.40 mm floor")
+    args = parser.parse_args()
+    name = "S4-전체조립.3mf"
+    if args.pla:
+        name = "PLA-일체형/S4-PLA-전체조립.3mf"
+    if args.pla04:
+        name = "PLA-리브보강/S4-PLA04-전체조립.3mf"
     assembly = trimesh.load_scene(ROOT / name)
     solids = {}
     bounds = {}

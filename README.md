@@ -2,6 +2,12 @@
 
 Bambu Lab A1으로 출력하는 4회 반전 대향류 열교환기 시제품입니다. 홀수 급기층 20개와 짝수 배기층 20개를 교대로 쌓고, 실내측 분배실에 120 mm 팬 두 개를 장착합니다.
 
+## v0.3.1 시험판 · 0.40 mm 막과 리브 국부 보강
+
+넓은 바닥막을 0.20 mm 두 겹으로 출력하고 리브와 반원형 베인을 잇는 띠에서만 한 겹을 더 쌓습니다. 기존 덮개와 빗살 분배실에 끼울 수 있습니다. 먼저 홀수층과 짝수층 한 장씩으로 평탄도와 기밀을 시험하세요.
+
+[출력 패키지 ZIP](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.3.1/S4-PLA04-print-pack.zip) · [전체 조립 3MF](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.3.1/S4-PLA04-assembly.3mf) · [단면 그림과 출력 안내](S4-제작모델/PLA-리브보강/제작안내.md)
+
 ## v0.3 PLA 바닥막 일체형
 
 **[PLA 일체형 출력 ZIP](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.3.0/S4-PLA-print-pack.zip)** · [박판 없는 실척 조립 3MF](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.3.0/S4-PLA-assembly.3mf) · [출력 조건과 조립 순서](S4-제작모델/PLA-일체형/제작안내.md)

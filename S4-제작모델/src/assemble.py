@@ -34,10 +34,17 @@ def add_mesh(resources, mesh, name, identifier, color_index):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pla", action="store_true", help="Assemble the integrated PLA floor variant")
-    use_pla = parser.parse_args().pla
-    core_dir = ROOT / "PLA-일체형" if use_pla else ROOT
-    output = core_dir / "S4-PLA-전체조립.3mf" if use_pla else FILE
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--pla", action="store_true", help="Use the uniform 0.60 mm floor")
+    options.add_argument("--pla04", action="store_true", help="Use the 0.40 mm floor with reinforced rib feet")
+    args = parser.parse_args()
+    use_pla = args.pla or args.pla04
+    output = FILE
+    if args.pla:
+        output = ROOT / "PLA-일체형/S4-PLA-전체조립.3mf"
+    if args.pla04:
+        output = ROOT / "PLA-리브보강/S4-PLA04-전체조립.3mf"
+    core_dir = output.parent
     sources = [core_dir / "frames_assembly.json", ROOT / "분배실" / "assembly.json"]
     model = ET.Element("model", xmlns=MESH_NS, unit="millimeter")
     ET.SubElement(model, "metadata", name="Title").text = "S4 counterflow exchanger assembly"
