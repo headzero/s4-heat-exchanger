@@ -45,7 +45,7 @@ def support(y):
     return taper.buffer(nose,quad_segs=10)
 
 
-def frame(parity):
+def frame(parity, *, upper_key=None):
     walls, _ = shared.serpentine()
     ribs = [support(shared.lane/2+i*(shared.lane+shared.DIVIDER)) for i in range(shared.TURNS+1)]
     all_walls = unary_union([walls,*ribs])
@@ -64,7 +64,7 @@ def frame(parity):
     for x in ([110] if parity=='odd' else [107,113]):
         notch = shared.disks([(x,-shared.PAD)],.9)
         solid -= shared.slab(notch,.8,2.8)
-    return shared.stacked_keys(solid,shared.NEXT[parity],parity,0,shared.PITCH)
+    return shared.stacked_keys(solid,shared.NEXT[parity],upper_key or parity,0,shared.PITCH)
 
 
 def write_stl(path,solid):

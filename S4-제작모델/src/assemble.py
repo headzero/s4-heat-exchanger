@@ -37,15 +37,22 @@ def main():
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--pla", action="store_true", help="Use the uniform 0.60 mm floor")
     options.add_argument("--pla04", action="store_true", help="Use the 0.40 mm floor with reinforced rib feet")
+    options.add_argument("--enclosed", action="store_true", help="Use the common PLA frame and enclosed indoor fans")
     args = parser.parse_args()
-    use_pla = args.pla or args.pla04
+    use_pla = args.pla or args.pla04 or args.enclosed
     output = FILE
     if args.pla:
         output = ROOT / "PLA-일체형/S4-PLA-전체조립.3mf"
     if args.pla04:
         output = ROOT / "PLA-리브보강/S4-PLA04-전체조립.3mf"
     core_dir = output.parent
+    indoor_dir = ROOT / "실내-팬모듈"
+    if args.enclosed:
+        core_dir = ROOT / "공용프레임"
+        output = indoor_dir / "S4-공용프레임-팬커버-전체조립.3mf"
     sources = [core_dir / "frames_assembly.json", ROOT / "분배실" / "assembly.json"]
+    if args.enclosed:
+        sources.append(indoor_dir / "fan-module-placements.json")
     model = ET.Element("model", xmlns=MESH_NS, unit="millimeter")
     ET.SubElement(model, "metadata", name="Title").text = "S4 counterflow exchanger assembly"
     resources = ET.SubElement(model, "resources")
@@ -63,10 +70,16 @@ def main():
             pose[2, 3] = i * 4.2 - 0.2
             placements.append((2, pose))
     parts = {}
+    hardware = list(fasteners.placements())
     for source in sources:
         table = json.loads(source.read_text())
+        if isinstance(table, dict):
+            hardware.extend((item["kind"], np.array(item["transform"]))
+                            for item in table.get("hardware", []))
         for item in table if isinstance(table, list) else table["instances"]:
             path = (source.parent / item["file"]).resolve()
+            if args.enclosed and item["group"] == "indoor comb":
+                path = indoor_dir / "indoor-comb-vaned.stl"
             pose = np.array(item["transform"], dtype=float)
             assert pose.shape == (4,4) and np.allclose(pose[3], [0,0,0,1])
             assert np.isclose(np.linalg.det(pose[:3,:3]), 1), (path, pose)
@@ -74,7 +87,9 @@ def main():
             if path not in parts:
                 identifier = len(parts) + 3
                 mesh = trimesh.load_mesh(path)
-                palette = 2 if "분배실" in str(path) else 1
+                palette = 2 if path.parent in (ROOT / "분배실", indoor_dir) else 1
+                if path.parent == indoor_dir / "reference":
+                    palette = 3
                 if any(word in path.stem.lower() for word in ("base","cap","retainer","jacket","shoe")):
                     palette = 3
                 add_mesh(resources, mesh, path.stem, identifier, palette)
@@ -82,7 +97,7 @@ def main():
             placements.append((parts[path], pose))
     next_id = len(parts) + 3
     hardware_ids = {}
-    for kind, pose in fasteners.placements():
+    for kind, pose in hardware:
         if kind not in hardware_ids:
             hardware_ids[kind] = next_id
             add_mesh(resources, fasteners.mesh(kind), kind, next_id, 4)

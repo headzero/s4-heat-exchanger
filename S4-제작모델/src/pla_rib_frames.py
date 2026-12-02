@@ -38,14 +38,14 @@ def centerline():
     return LineString(points)
 
 
-def make_frame(parity, foot):
+def make_frame(parity, foot, *, upper_key=None):
     # Preserve the original lugs, keys, full-height central ribs, perimeter and
     # entire 8 mm-long port sill. Thin only the air-exposed active region,
     # on its upper side so every point of the underside retains bed support.
     walls, _ = core.serpentine()
     thinning = ACTIVE.difference(walls.union(foot))
     cut = core.slab(thinning, FLOOR, FOOT_TOP)
-    return previous.frame(parity) - cut
+    return previous.frame(parity, upper_key=upper_key) - cut
 
 
 def measure_tray(solid, foot):
