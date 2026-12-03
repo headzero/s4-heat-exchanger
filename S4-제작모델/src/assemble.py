@@ -38,8 +38,9 @@ def main():
     options.add_argument("--pla", action="store_true", help="Use the uniform 0.60 mm floor")
     options.add_argument("--pla04", action="store_true", help="Use the 0.40 mm floor with reinforced rib feet")
     options.add_argument("--enclosed", action="store_true", help="Use the common PLA frame and enclosed indoor fans")
+    options.add_argument("--light30", action="store_true", help="Use the 30-layer lightweight stack and matched headers")
     args = parser.parse_args()
-    use_pla = args.pla or args.pla04 or args.enclosed
+    use_pla = args.pla or args.pla04 or args.enclosed or args.light30
     output = FILE
     if args.pla:
         output = ROOT / "PLA-일체형/S4-PLA-전체조립.3mf"
@@ -53,6 +54,10 @@ def main():
     sources = [core_dir / "frames_assembly.json", ROOT / "분배실" / "assembly.json"]
     if args.enclosed:
         sources.append(indoor_dir / "fan-module-placements.json")
+    if args.light30:
+        short_dir = ROOT / "경량프레임/30층"
+        output = short_dir / "S4-light-30.3mf"
+        sources = [short_dir / "assembly.json"]
     model = ET.Element("model", xmlns=MESH_NS, unit="millimeter")
     ET.SubElement(model, "metadata", name="Title").text = "S4 counterflow exchanger assembly"
     resources = ET.SubElement(model, "resources")
@@ -70,7 +75,7 @@ def main():
             pose[2, 3] = i * 4.2 - 0.2
             placements.append((2, pose))
     parts = {}
-    hardware = list(fasteners.placements())
+    hardware = [] if args.light30 else list(fasteners.placements())
     for source in sources:
         table = json.loads(source.read_text())
         if isinstance(table, dict):

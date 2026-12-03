@@ -1,0 +1,168 @@
+{
+  "studio": "02.09.02.62",
+  "machine": "Bambu Lab A1 0.4 nozzle",
+  "process": "0.20mm Standard @BBL A1",
+  "filament": "Generic PLA @BBL A1",
+  "parts": {
+    "side-plenum": {
+      "filament_g": 91.037,
+      "time_s": 9394.33,
+      "width_depth_height_mm": [
+        120.0,
+        214.0,
+        38.0
+      ],
+      "warning": ""
+    },
+    "comb": {
+      "filament_g": 465.207,
+      "time_s": 56673.01,
+      "width_depth_height_mm": [
+        51.040000915527344,
+        214.0,
+        120.25
+      ],
+      "warning": ""
+    },
+    "pressure_shoe": {
+      "filament_g": 0.652,
+      "time_s": 173.15,
+      "width_depth_height_mm": [
+        22.091075897216797,
+        22.09107780456543,
+        2.9000000953674316
+      ],
+      "warning": ""
+    },
+    "lid": {
+      "filament_g": 131.849,
+      "time_s": 11195.69,
+      "width_depth_height_mm": [
+        236.0,
+        236.0,
+        3.200000047683716
+      ],
+      "warning": ""
+    },
+    "side_jacket": {
+      "filament_g": 60.158,
+      "time_s": 7976.13,
+      "width_depth_height_mm": [
+        236.0,
+        203.0,
+        57.5
+      ],
+      "warning": ""
+    },
+    "outdoor-100mm-collar": {
+      "filament_g": 34.336,
+      "time_s": 3213.02,
+      "width_depth_height_mm": [
+        120.0,
+        120.0,
+        24.0
+      ],
+      "warning": ""
+    },
+    "base": {
+      "filament_g": 315.296,
+      "time_s": 26568.4,
+      "width_depth_height_mm": [
+        236.0,
+        236.0,
+        20.0
+      ],
+      "warning": ""
+    },
+    "fan-hood": {
+      "filament_g": 106.489,
+      "time_s": 13380.79,
+      "width_depth_height_mm": [
+        130.0,
+        154.0,
+        74.0
+      ],
+      "warning": ""
+    },
+    "fan-carrier": {
+      "filament_g": 40.366,
+      "time_s": 4698.87,
+      "width_depth_height_mm": [
+        134.39999389648438,
+        154.0,
+        10.0
+      ],
+      "warning": ""
+    },
+    "indoor-comb-vaned": {
+      "filament_g": 467.917,
+      "time_s": 58316.48,
+      "width_depth_height_mm": [
+        51.040000915527344,
+        214.0,
+        120.25
+      ],
+      "warning": ""
+    },
+    "frame_common_pla04": {
+      "filament_g": 61.217,
+      "time_s": 6447.77,
+      "width_depth_height_mm": [
+        236.0,
+        236.0,
+        5.0
+      ],
+      "warning": ""
+    },
+    "frame_light_pla04": {
+      "filament_g": 49.184,
+      "time_s": 5591.13,
+      "width_depth_height_mm": [
+        236.0,
+        236.0,
+        5.0
+      ],
+      "warning": ""
+    },
+    "comb-30": {
+      "filament_g": 361.783,
+      "time_s": 43919.6,
+      "width_depth_height_mm": [
+        51.040000915527344,
+        172.0,
+        120.25
+      ],
+      "warning": ""
+    },
+    "indoor-comb-vaned-30": {
+      "filament_g": 363.814,
+      "time_s": 45869.57,
+      "width_depth_height_mm": [
+        51.040000915527344,
+        172.0,
+        120.25
+      ],
+      "warning": ""
+    },
+    "side-plenum-30": {
+      "filament_g": 70.64,
+      "time_s": 7758.62,
+      "width_depth_height_mm": [
+        120.0,
+        172.0,
+        38.0
+      ],
+      "warning": ""
+    },
+    "side_jacket-30": {
+      "filament_g": 54.243,
+      "time_s": 7376.21,
+      "width_depth_height_mm": [
+        236.0,
+        161.0,
+        57.5
+      ],
+      "warning": ""
+    }
+  }
+}

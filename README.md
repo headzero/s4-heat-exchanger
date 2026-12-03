@@ -8,6 +8,12 @@ Bambu Lab A1으로 출력하는 4회 반전 대향류 열교환기 시제품입�
 
 [배선도·준비물·보정 방법](S4-제어기/README.md) · [펌웨어 소스 ZIP](https://github.com/headzero/s4-heat-exchanger/releases/download/controller-v0.1.0/S4-ESP32C3-controller-v0.1.0.zip)
 
+## v0.5.0 시험판 · 경량 공용판과 30층 분배실
+
+유로 바깥만 비운 공용판으로 40층 외장을 재사용하거나 전용 30층 부품으로 코어를 126 mm로 낮출 수 있습니다. A1 동일 조건에서 경량판 한 장은 49.18 g, 1시간 33분입니다.
+
+[경량판 STL](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.5.0/frame_light_pla04.stl) · [30층 전체 출력 ZIP](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.5.0/S4-light-30-print-pack.zip) · [전체 조립 3MF](https://github.com/headzero/s4-heat-exchanger/releases/download/v0.5.0/S4-light-30.3mf) · [강도·출력량·풍량과 회수율 비교](S4-제작모델/경량프레임/제작안내.md)
+
 ## v0.4.0 시험판 · 공용 프레임과 실내 팬 커버
 
 같은 0.40 mm 프레임 40장을 같은 방향으로 쌓습니다. 실내 급기·배기의 구분은 양끝 빗살이 담당합니다. 두 팬을 개별 커버 안에 넣고 실내 배기 빗살의 20개 슬롯에 곡선 베인을 추가했습니다.

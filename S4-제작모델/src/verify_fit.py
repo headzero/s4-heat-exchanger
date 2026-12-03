@@ -19,6 +19,7 @@ def main():
     options.add_argument("--pla", action="store_true", help="Check the uniform 0.60 mm floor")
     options.add_argument("--pla04", action="store_true", help="Check the reinforced 0.40 mm floor")
     options.add_argument("--enclosed", action="store_true", help="Check the common PLA frame and enclosed indoor fans")
+    options.add_argument("--light30", action="store_true", help="Check the 30-layer lightweight assembly")
     args = parser.parse_args()
     name = "S4-전체조립.3mf"
     if args.pla:
@@ -27,6 +28,8 @@ def main():
         name = "PLA-리브보강/S4-PLA04-전체조립.3mf"
     if args.enclosed:
         name = "실내-팬모듈/S4-공용프레임-팬커버-전체조립.3mf"
+    if args.light30:
+        name = "경량프레임/30층/S4-light-30.3mf"
     assembly = trimesh.load_scene(ROOT / name)
     solids = {}
     bounds = {}
